@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ordina Miele - Interno Gramiele</title>
+<style>
+  body {
+    font-family: sans-serif;
+    margin: 20px;
+    max-width: 500px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  h1 {
+    text-align: center;
+  }
+  .product {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px;
+    margin-bottom: 5px;
+    border-bottom: 1px solid #ccc;
+  }
+  .label {
+    flex: 1;
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .controls button {
+    width: 28px;
+    height: 28px;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .qty {
+    min-width: 24px;
+    text-align: center;
+  }
+  input[type="text"], input[type="tel"] {
+    width: 100%;
+    padding: 6px;
+    margin-bottom: 10px;
+  }
+  .total {
+    font-weight: bold;
+    text-align: right;
+    margin-top: 10px;
+  }
+  button[type="submit"] {
+    width: 100%;
+    padding: 10px;
+    margin-top: 10px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<h1>Ordina Miele</h1>
+
+<form id="orderForm">
+  <label for="name">Nome & Cognome</label>
+  <input type="text" id="name" required />
+
+  <label for="phone">Numero di telefono</label>
+  <input type="tel" id="phone" required />
+
+  <div id="productList"></div>
+
+  <div class="total">Totale: <span id="total">0</span>€</div>
+  <button type="submit">Invia Ordine</button>
+</form>
+
+<script>
+const products = [
+  { label: 'Millefiori Estivo 250g', price: 5 },
+  { label: 'Millefiori Estivo 500g', price: 8 },
+  { label: 'Millefiori Estivo 1kg', price: 15 },
+  { label: 'Acacia 250g', price: 6 },
+  { label: 'Acacia 500g', price: 11 },
+  { label: 'Acacia 1kg', price: 20 },
+  { label: 'Millefiori Primaverile 250g', price: 5 },
+  { label: 'Millefiori Primaverile 500g', price: 8 },
+  { label: 'Millefiori Primaverile 1kg', price: 15 },
+  { label: 'Miele di Girasole 250g', price: 5 },
+  { label: 'Miele di Girasole 500g', price: 9 },
+  { label: 'Miele di Girasole 1kg', price: 16 },
+  { label: 'Misto Castagno 250g', price: 5 },
+  { label: 'Misto Castagno 500g', price: 8 },
+  { label: 'Misto Castagno 1kg', price: 15 },
+];
+
+const productList = document.getElementById('productList');
+const totalEl = document.getElementById('total');
+const quantities = {};
+
+// Creo la lista dei prodotti
+products.forEach((product, i) => {
+  quantities[i] = 0;
+
+  const div = document.createElement('div');
+  div.className = 'product';
+
+  const label = document.createElement('div');
+  label.className = 'label';
+  label.textContent = `${product.label} – ${product.price}€`;
+
+  const controls = document.createElement('div');
+  controls.className = 'controls';
+
+  const minusBtn = document.createElement('button');
+  minusBtn.type = 'button';
+  minusBtn.textContent = '−';
+  minusBtn.onclick = () => {
+    if (quantities[i] > 0) {
+      quantities[i]--;
+      qtySpan.textContent = quantities[i];
+      updateTotal();
+    }
+  };
+
+  const qtySpan = document.createElement('span');
+  qtySpan.className = 'qty';
+  qtySpan.textContent = '0';
+
+  const plusBtn = document.createElement('button');
+  plusBtn.type = 'button';
+  plusBtn.textContent = '+';
+  plusBtn.onclick = () => {
+    quantities[i]++;
+    qtySpan.textContent = quantities[i];
+    updateTotal();
+  };
+
+  controls.appendChild(minusBtn);
+  controls.appendChild(qtySpan);
+  controls.appendChild(plusBtn);
+
+  div.appendChild(label);
+  div.appendChild(controls);
+  productList.appendChild(div);
+});
+
+function updateTotal() {
+  let total = 0;
+  products.forEach((p, i) => total += quantities[i]*p.price);
+  totalEl.textContent = total.toFixed(2);
+}
+
+// ---- Invio ordine a Google Sheets e Telegram ----
+document.getElementById('orderForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = document.getElementById('name').value.trim();
+  const phone = document.getElementById('phone').value.trim();
+
+  if (!name || !phone) {
+    alert('Inserisci nome e numero di telefono.');
+    return;
+  }
+
+  const orderLines = products
+    .map((p, i) => quantities[i] > 0 ? `${quantities[i]} x ${p.label}` : null)
+    .filter(Boolean);
+
+  if (orderLines.length === 0) {
+    alert("Seleziona almeno un prodotto.");
+    return;
+  }
+
+  const msg = `*Nuovo ordine da ${name}*\nTel: ${phone}\nProdotti:\n- ${orderLines.join('\n- ')}\nTotale: ${totalEl.textContent}€`;
+
+  const orderData = {
+    name,
+    phone,
+    items: orderLines.join("; "),
+    total: totalEl.textContent
+  };
+
+  // ---- Google Sheets ----
+  fetch("https://script.google.com/macros/s/YOUR_SHEET_SCRIPT_ID/exec", {
+    method: "POST",
+    mode: "no-cors",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(orderData)
+  });
+
+  // ---- Telegram ----
+      const TELEGRAM_TOKEN = "7600235409:AAEYZG7_4ZROKOkxpUnULbAKrNQCIOCp8mo";
+      const CHAT_ID = "-4856856600";
+
+  try {
+    await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: CHAT_ID, text: msg, parse_mode: "Markdown" })
+    });
+  } catch (err) {
+    alert("Errore invio Telegram: " + err.message);
+  }
+
+  alert("Ordine registrato! Ti contatteremo presto grazie!");
+
+  // Reset form
+  e.target.reset();
+  Object.keys(quantities).forEach(i => quantities[i] = 0);
+  document.querySelectorAll('.qty').forEach(q => q.textContent = '0');
+  updateTotal();
+});
+
+updateTotal();
+</script>
+</body>
+</html>
